@@ -443,9 +443,10 @@
   .slider input { width: 100%; accent-color: var(--green); }
   .calc-out { background: var(--bg-2); border: 1px solid var(--line); border-radius: 14px; padding: 26px; }
   .calc-out .line { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 15.5px; }
-  .calc-out .line b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .calc-out .line b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .calc-out .payback { padding-top: 18px; text-align: center; }
   .calc-out .payback .big { font-size: 44px; font-weight: 900; color: var(--green); letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .calc-out .payback .big.short { color: var(--muted); }
   .calc-out .payback small { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
   .calc-fine { color: var(--faint); font-size: 13px; margin-top: 14px; }
 
@@ -969,7 +970,7 @@
       <!-- Payback calculator -->
       <div class="calc reveal">
         <div>
-          <h3>What is estimating costing you right now?</h3>
+          <h3>What is estimating costing you each month?</h3>
           <p class="sub">Move the sliders to match your week.</p>
           <div class="slider">
             <label for="c-count">Estimates per week <output id="o-count">6</output></label>
@@ -988,9 +989,10 @@
           <div class="line"><span>Hours on estimates each month now</span><b id="r-hours">19 hrs</b></div>
           <div class="line"><span>Time you get back each month</span><b id="r-saved">17 hrs</b></div>
           <div class="line"><span>That time is worth</span><b id="r-value">$1,083</b></div>
+          <div class="line"><span>YourQuoteAgent costs</span><b>&minus;$129</b></div>
           <div class="payback">
-            <div class="big" id="r-payback">3 workdays</div>
-            <small>of time saved covers the $129 monthly plan</small>
+            <div class="big" id="r-payback">$954</div>
+            <small id="r-payback-note">ahead every month, about 8 times what you pay</small>
           </div>
           <p class="calc-fine">Assumes about 5 minutes per quote with YourQuoteAgent, including your review, and 50 working weeks a year.</p>
         </div>
@@ -1351,6 +1353,7 @@ document.querySelectorAll('form.signup').forEach(function (f) { Signup.wire(f); 
   var cCount = document.getElementById("c-count");
   var cMins = document.getElementById("c-mins");
   var cRate = document.getElementById("c-rate");
+  function hrs(n) { return (n < 10 ? (Math.round(n * 10) / 10) : Math.round(n).toLocaleString("en-US")) + (n === 1 ? " hr" : " hrs"); }
   function money(n) { return "$" + Math.round(n).toLocaleString("en-US"); }
   function calc() {
     var count = +cCount.value, mins = +cMins.value, rate = +cRate.value;
@@ -1360,16 +1363,21 @@ document.querySelectorAll('form.signup').forEach(function (f) { Signup.wire(f); 
     var hoursNow = count * mins / 60 * MONTH;
     var savedPerWeek = count * Math.max(mins - NEW_MINS, 0) / 60;
     var valuePerWeek = savedPerWeek * rate;
-    document.getElementById("r-hours").textContent = Math.round(hoursNow).toLocaleString("en-US") + " hrs";
-    document.getElementById("r-saved").textContent = Math.round(savedPerWeek * MONTH).toLocaleString("en-US") + " hrs";
+    document.getElementById("r-hours").textContent = hrs(hoursNow);
+    document.getElementById("r-saved").textContent = hrs(savedPerWeek * MONTH);
     document.getElementById("r-value").textContent = money(valuePerWeek * MONTH);
-    // Workdays of saved time it takes to cover one month's $129 (5 workdays a week)
-    var days = valuePerWeek > 0 ? Math.ceil(MONTHLY / (valuePerWeek / 5)) : Infinity;
-    var out;
-    if (days <= 1) out = "1 workday";
-    else if (days <= 22) out = days + " workdays";
-    else out = "Over a month";
-    document.getElementById("r-payback").textContent = out;
+    // What's left each month after paying for the $129 plan
+    var value = Math.round(valuePerWeek * MONTH);
+    var ahead = value - MONTHLY, note;
+    if (ahead > 0) {
+      var times = Math.floor(value / MONTHLY);
+      note = "ahead every month" + (times >= 2 ? ", about " + times + " times what you pay" : "");
+    } else {
+      note = "at these numbers the time saved doesn't cover the $129 plan";
+    }
+    document.getElementById("r-payback").classList.toggle("short", ahead <= 0);
+    document.getElementById("r-payback").textContent = (ahead < 0 ? "\u2212" : "") + money(Math.abs(ahead));
+    document.getElementById("r-payback-note").textContent = note;
   }
   [cCount, cMins, cRate].forEach(function (el) { el.addEventListener("input", calc); });
   calc();
